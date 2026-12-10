@@ -1,11 +1,14 @@
 """Main FastAPI application."""
 import time
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
 from app.database import Base, engine
+from app.config import parse_cors_origins
 from app.metrics import REQUEST_LATENCY, REQUESTS, metrics_app
 from app.models import Group
 from app.routes_auth import router as auth_router
@@ -14,6 +17,8 @@ from app.routes_incidents import router as incidents_router
 from app.routes_internal import router as internal_router
 from app.routes_targets import router as targets_router
 from app.websocket_manager import manager
+
+logger = logging.getLogger(__name__)
 
 
 def run_startup_migrations():
@@ -44,17 +49,38 @@ def run_startup_migrations():
 Base.metadata.create_all(bind=engine)
 run_startup_migrations()
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start optional in-process services exactly once."""
+    from app.config import settings
+
+    if settings.embedded_prober_enabled:
+        from app.embedded_prober import start_embedded_prober
+        scheduler = start_embedded_prober()
+        logger.info("Embedded prober enabled: single uvicorn worker scheduler started")
+    else:
+        scheduler = None
+        logger.info("Embedded prober disabled")
+
+    yield
+
+    if scheduler is not None:
+        scheduler.shutdown(wait=False)
+        logger.info("Embedded prober stopped")
+
+
 # Initialize FastAPI app
 app = FastAPI(
     title="PulsePoint Backend API",
     description="Phase 1 API for the PulsePoint monitoring platform",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:30080"],  # In production, restrict this to specific origins
+    allow_origins=parse_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

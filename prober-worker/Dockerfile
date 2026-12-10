@@ -24,7 +24,7 @@ COPY prober-worker/.env.example ./prober-worker/.env
 ENV PATH="/usr/local/bin:$PATH"
 
 WORKDIR /app/prober-worker
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD python -c "import sys,requests; sys.exit(0)" || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD python -c "import sqlalchemy, apscheduler;" || exit 1
 
 USER worker
 CMD ["/usr/local/bin/python", "worker.py"]

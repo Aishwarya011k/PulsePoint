@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     api_port: int = 8000
     api_host: str = "0.0.0.0"
     internal_api_token: str = "dev-internal-token-change-me"
+    cors_allowed_origins: str = "http://localhost:3000,http://localhost:30080"
+    embedded_prober_enabled: bool = False
+    embedded_prober_interval_seconds: int = 30
+    embedded_prober_timeout_seconds: float = 10.0
+    embedded_prober_concurrency: int = 5
 
     @classmethod
     def settings_customise_sources(
@@ -54,3 +59,17 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def normalize_database_url(url: str) -> str:
+    """Normalize PostgreSQL URLs accepted by Render and other hosts."""
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+def parse_cors_origins(value: str | None = None) -> list[str]:
+    """Parse comma-separated CORS origins while preserving current defaults."""
+    raw = value if value is not None else settings.cors_allowed_origins
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return origins or ["http://localhost:3000", "http://localhost:30080"]

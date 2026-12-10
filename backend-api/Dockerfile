@@ -24,8 +24,14 @@ COPY backend-api/.env.example ./backend-api/.env
 ENV PATH="/usr/local/bin:$PATH"
 
 WORKDIR /app/backend-api
+ENV API_PORT=8000
 EXPOSE 8000
-HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD curl -f http://localhost:8000/health || exit 1
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD-SHELL curl -f http://localhost:${API_PORT:-8000}/health || exit 1
 
 USER appuser
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${API_PORT:-8000}"]
+COPY backend-api/docker-entrypoint.sh /usr/local/bin/pulsepoint-entrypoint
+USER root
+RUN chmod 0755 /usr/local/bin/pulsepoint-entrypoint && chown appuser:appuser /usr/local/bin/pulsepoint-entrypoint
+USER appuser
+ENTRYPOINT ["pulsepoint-entrypoint"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

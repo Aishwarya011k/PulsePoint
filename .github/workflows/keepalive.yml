@@ -1,0 +1,23 @@
+name: PulsePoint Keep Alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping public backend health endpoint
+        env:
+          PULSEPOINT_BACKEND_URL: ${{ vars.PULSEPOINT_BACKEND_URL }}
+        run: |
+          if [ -z "$PULSEPOINT_BACKEND_URL" ]; then
+            echo "Set repository variable PULSEPOINT_BACKEND_URL to https://<backend>.onrender.com" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 20 "${PULSEPOINT_BACKEND_URL%/}/health"

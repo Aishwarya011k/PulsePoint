@@ -23,7 +23,7 @@ services:
     env_file:
       - backend-api/.env
     ports:
-      - "8000:8000"
+      - "${BACKEND_API_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -47,7 +47,7 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       args:
-        VITE_API_BASE_URL: http://localhost:8000
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     env_file:
       - frontend/.env
     ports:

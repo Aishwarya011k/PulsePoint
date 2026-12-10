@@ -2,11 +2,11 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-from app.config import settings
+from app.config import normalize_database_url, settings
 
 # Create engine
 engine = create_engine(
-    settings.database_url,
+    normalize_database_url(settings.database_url),
     echo=False,
     pool_pre_ping=True,
 )

@@ -66,7 +66,7 @@ jobs:
           DATABASE_URL: sqlite:///test.db
           JWT_SECRET: test-secret
           INTERNAL_API_TOKEN: test-token
-        run: python -m pytest backend-api/test_main.py -v
+        run: python -m pytest backend-api/test_main.py backend-api/test_render_config.py -v
 
   prober-lint:
     name: Prober Worker - Lint

@@ -105,7 +105,13 @@ cat frontend/.env
 2. Build and start the stack:
 
 ```bash
-docker-compose up --build
+docker compose up --build
+```
+
+If host port `8000` is already in use, keep the existing service running and use an alternate API port:
+
+```bash
+BACKEND_API_PORT=8001 VITE_API_BASE_URL=http://localhost:8001 docker compose up --build
 ```
 
 3. Verify services:
@@ -717,3 +723,76 @@ MIT License — see [`LICENSE`](LICENSE) for details.
 ## Contributing
 
 Contributions welcome. Please open an issue to discuss significant changes before submitting a PR.
+
+---
+
+## Deploying to Render (free tier)
+
+This is a lightweight second deployment target. It is intentionally independent of the Kubernetes/Helm deployment.
+
+### Create the deployment
+
+1. Create or sign in to a Render account and connect this GitHub repository.
+2. In Render, choose **Blueprint** and select `render.yaml` from this repository.
+3. Enter manual values when prompted:
+   - `JWT_SECRET`: Render generates this value.
+   - `INTERNAL_API_TOKEN`: create a private random value if you use internal API routes.
+   - `CORS_ALLOWED_ORIGINS`: the public static-site URL, for example `https://pulsepoint-frontend.onrender.com`.
+   - `VITE_API_BASE_URL`: the public backend URL. Vite builds this value into the browser bundle, so it must be the public HTTPS backend hostname, not a private Render hostname.
+4. Apply the Blueprint. Render creates the free backend web service, static frontend, 1 GB Postgres database, and 25 MB Key Value instance.
+5. Open the backend service and copy its public URL. Set `VITE_API_BASE_URL` to that exact URL, then manually redeploy the static site.
+6. Set `CORS_ALLOWED_ORIGINS` to the static-site URL and redeploy the backend if needed.
+
+The backend Docker entrypoint runs `Base.metadata.create_all` and the existing lightweight startup migrations before starting uvicorn. It fails loudly if database initialization fails. This project does not currently contain a full Alembic migration chain; startup initialization is the schema mechanism used for all deployment targets.
+
+### Add keep-awake pinger
+
+Primary approach: create a free cron at cron-job.org (or a similar external HTTPS scheduler) that sends `GET https://<your-backend>.onrender.com/health` every 10 minutes.
+
+This is a workaround. PulsePoint cannot ping itself while its web process is asleep. Render cannot guarantee background probing while asleep, and checks may be skipped during cold starts or restarts. The long-term fix is a paid always-on Render web service or a paid background worker.
+
+An optional `.github/workflows/keepalive.yml` workflow also pings every 10 minutes. Set repository variable `PULSEPOINT_BACKEND_URL` to the public backend URL. GitHub schedules can run late and may be disabled after a long repository inactivity period, so it is only a secondary pinger and must not replace the external service.
+
+### Verify
+
+1. Open `/health` on the backend; it should return `{"status":"ok"}` without a database query.
+2. Open the static frontend and register a user.
+3. Log in and add an HTTP target.
+4. Wait for a scheduler cycle, then open the target detail or check history. Checks appear in Postgres without `prober-worker`.
+
+The backend runs exactly one uvicorn worker. The embedded APScheduler runs in that process, and multiple workers or replicas would duplicate and race checks. Never enable the embedded prober on Kubernetes at the same time as the Kubernetes `prober-worker` against the same database.
+
+### Free Postgres 30-day expiry
+
+**Set a calendar reminder 30 days from database creation.** Render free Postgres expires 30 days after creation and has no automatic backups. Before expiry, choose either:
+
+- Upgrade the database to a paid plan in the Render dashboard, or
+- Export with `scripts/backup-render-db.sh`, create a new free database, restore the dump, and update `DATABASE_URL` for the backend.
+
+Set `RENDER_DATABASE_URL` to the external Postgres connection string for backup purposes. It is never committed or hard-coded:
+
+```bash
+export RENDER_DATABASE_URL='postgresql://...'
+./scripts/backup-render-db.sh
+```
+
+The script requires `pg_dump` and writes a timestamped custom-format dump under `backups/`.
+
+### Render known limitations
+
+- A free web service sleeps after about 15 minutes without HTTP or WebSocket traffic and may take about one minute to wake.
+- The embedded prober can only run while the web process is awake. Check history has gaps during sleep, cold starts, and restarts.
+- Free Postgres expires after 30 days, is limited to 1 GB, and has no backups.
+- Free Key Value is 25 MB, in-memory, and loses data on restart.
+- The free web service has an ephemeral filesystem and may restart at any time.
+- Render may suspend a service that initiates an uncommonly high volume of outbound traffic. Embedded concurrency is capped at five probes per cycle.
+- Static frontend variables are embedded at build time and require a rebuild after the backend public URL changes.
+
+### Deployment target comparison
+
+| Target | Services | Scheduling | Persistence |
+| --- | --- | --- | --- |
+| Kubernetes | Backend API, prober worker, Kafka consumer, Kafka, Redis, Postgres, Helm/ArgoCD, observability | Dedicated workers with Kafka | Kubernetes/Postgres storage |
+| Render free tier | Static frontend, one backend web service with embedded prober, free Postgres, free Key Value | APScheduler inside one uvicorn worker | 1 GB expiring Postgres; ephemeral 25 MB cache |
+
+The Kubernetes deployment instructions and Helm chart remain unchanged. `EMBEDDED_PROBER_ENABLED` defaults to `false`, so Kubernetes behavior is not changed.
