@@ -1,14 +1,14 @@
 """Main FastAPI application."""
-import time
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
-from app.database import Base, engine
 from app.config import parse_cors_origins
+from app.database import Base, engine
 from app.metrics import REQUEST_LATENCY, REQUESTS, metrics_app
 from app.models import Group
 from app.routes_auth import router as auth_router
