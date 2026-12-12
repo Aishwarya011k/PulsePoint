@@ -2,13 +2,14 @@
 
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
 from app.config import normalize_database_url, parse_cors_origins
 from app.database import Base
 from app.embedded_prober import select_due_targets, transition_incident
 from app.models import Check, Incident, IncidentStatus, Target, User
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 
 engine = create_engine(
