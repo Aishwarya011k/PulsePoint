@@ -11,7 +11,6 @@ from app.database import Base
 from app.embedded_prober import select_due_targets, transition_incident
 from app.models import Check, Incident, IncidentStatus, Target, User
 
-
 engine = create_engine(
     "sqlite:///:memory:",
     connect_args={"check_same_thread": False},

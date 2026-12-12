@@ -7,14 +7,15 @@ os.environ.setdefault("JWT_SECRET", "test-secret")
 os.environ.setdefault("INTERNAL_API_TOKEN", "test-token")
 
 import pytest
-from app.auth import hash_password
-from app.database import Base, get_db
-from app.main import app
-from app.models import Target, User
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+
+from app.auth import hash_password
+from app.database import Base, get_db
+from app.main import app
+from app.models import Target, User
 
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
 
