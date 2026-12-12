@@ -26,7 +26,7 @@ ENV PATH="/usr/local/bin:$PATH"
 WORKDIR /app/backend-api
 ENV API_PORT=8000
 EXPOSE 8000
-HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD-SHELL curl -f http://localhost:${API_PORT:-8000}/health || exit 1
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD curl -f "http://localhost:${API_PORT:-8000}/health" || exit 1
 
 USER appuser
 COPY backend-api/docker-entrypoint.sh /usr/local/bin/pulsepoint-entrypoint
